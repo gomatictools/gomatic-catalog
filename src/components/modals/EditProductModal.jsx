@@ -108,7 +108,7 @@ export function EditProductModal({
               <select value={editProduct.category} onChange={e => handleEditProductChange('category', e.target.value)}>
                 {categoriesFlat.map(cat => (
                   <option key={cat.id} value={cat.id}>
-                    {'  '.repeat(cat.depth)}{cat.depth > 0 ? '└ ' : ''}{cat.label}
+                    {'  '.repeat(cat.depth)}{cat.depth > 0 ? '└ ' : ''}{cat.label}
                   </option>
                 ))}
               </select>

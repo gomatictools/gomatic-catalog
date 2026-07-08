@@ -853,7 +853,7 @@ input, textarea, select { font-family: inherit; }
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.12s, color 0.12s;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -869,6 +869,34 @@ input, textarea, select { font-family: inherit; }
   color: var(--navy-700);
   font-weight: 600;
   box-shadow: inset 3px 0 0 var(--orange-600);
+}
+
+/* Main categories rendered as separated tiles, so the active one stands out */
+.sidebar-tree-node.depth-0 {
+  margin-bottom: 6px;
+}
+
+.sidebar-tree-node.depth-0:last-child {
+  margin-bottom: 0;
+}
+
+.sidebar-tree-node.depth-0 > button {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  padding: 9px 10px;
+  box-shadow: var(--shadow-xs);
+}
+
+.sidebar-tree-node.depth-0 > button:hover {
+  background: var(--navy-50);
+  border-color: var(--border-strong);
+}
+
+.sidebar-tree-node.depth-0 > button.active {
+  background: var(--orange-50);
+  border-color: var(--orange-600);
+  box-shadow: inset 4px 0 0 var(--orange-600);
 }
 
 .sidebar-tree-children {

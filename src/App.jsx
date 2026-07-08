@@ -35,7 +35,7 @@ function App() {
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [adminOpen, setAdminOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState(null)
-  const [expandedRoot, setExpandedRoot] = useState(null)
+  const [expandedPath, setExpandedPath] = useState([])
   const [categoriesOpen, setCategoriesOpen] = useState(false)
   const [error, setError] = useState(null)
 
@@ -264,8 +264,8 @@ function App() {
           setSelectedCategory={setSelectedCategory}
           language={language}
           locale={locale}
-          expandedRoot={expandedRoot}
-          setExpandedRoot={setExpandedRoot}
+          expandedPath={expandedPath}
+          setExpandedPath={setExpandedPath}
         />
 
         <section className="product-panel">
@@ -462,8 +462,8 @@ function App() {
         setSelectedCategory={setSelectedCategory}
         language={language}
         locale={locale}
-        expandedRoot={expandedRoot}
-        setExpandedRoot={setExpandedRoot}
+        expandedPath={expandedPath}
+        setExpandedPath={setExpandedPath}
       />
 
       <BottomNav

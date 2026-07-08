@@ -1,10 +1,9 @@
 import { ChevronDown, ChevronRight, Tag } from 'lucide-react'
 
-function renderSidebarTree(nodes, depth, language, selectedCategory, setSelectedCategory, expandedRoot, setExpandedRoot) {
+function renderSidebarTree(nodes, depth, language, selectedCategory, setSelectedCategory, expandedPath, setExpandedPath) {
   return nodes.map(node => {
     const hasChildren = node.children?.length > 0
-    const isRoot = depth === 0
-    const isExpanded = isRoot ? expandedRoot === node.key : true
+    const isExpanded = expandedPath[depth] === node.key
     return (
       <div key={node.key} className={`sidebar-tree-node depth-${depth}`}>
         <button
@@ -12,11 +11,14 @@ function renderSidebarTree(nodes, depth, language, selectedCategory, setSelected
           className={selectedCategory === node.key ? 'active' : ''}
           onClick={() => {
             setSelectedCategory(node.key)
-            if (isRoot && hasChildren)
-              setExpandedRoot(prev => prev === node.key ? null : node.key)
+            if (hasChildren) {
+              setExpandedPath(prev =>
+                prev[depth] === node.key ? prev.slice(0, depth) : [...prev.slice(0, depth), node.key]
+              )
+            }
           }}
         >
-          {isRoot && hasChildren && (
+          {hasChildren && (
             <span className="sidebar-chevron">
               {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
             </span>
@@ -25,7 +27,7 @@ function renderSidebarTree(nodes, depth, language, selectedCategory, setSelected
         </button>
         {hasChildren && isExpanded && (
           <div className="sidebar-tree-children">
-            {renderSidebarTree(node.children, depth + 1, language, selectedCategory, setSelectedCategory, expandedRoot, setExpandedRoot)}
+            {renderSidebarTree(node.children, depth + 1, language, selectedCategory, setSelectedCategory, expandedPath, setExpandedPath)}
           </div>
         )}
       </div>
@@ -38,7 +40,7 @@ export function Sidebar({
   selectedCategory, setSelectedCategory,
   language,
   locale,
-  expandedRoot, setExpandedRoot,
+  expandedPath, setExpandedPath,
 }) {
   return (
     <aside className="sidebar-categories" aria-label="Категории">
@@ -55,7 +57,7 @@ export function Sidebar({
               {locale.categoryAll}
             </button>
           </div>
-          {renderSidebarTree(categoryTree, 0, language, selectedCategory, setSelectedCategory, expandedRoot, setExpandedRoot)}
+          {renderSidebarTree(categoryTree, 0, language, selectedCategory, setSelectedCategory, expandedPath, setExpandedPath)}
         </nav>
       </div>
     </aside>

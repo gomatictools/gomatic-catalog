@@ -31,7 +31,7 @@ function renderCategoryAdminTree(
             >
               <option value="">— Главна категорија —</option>
               {editParentOptions.map(c => (
-                <option key={c.id} value={c.id}>{'   '.repeat(c.depth)}{c.depth > 0 ? '└ ' : ''}{c.label}</option>
+                <option key={c.id} value={c.id}>{'  '.repeat(c.depth)}{c.depth > 0 ? '└ ' : ''}{c.label}</option>
               ))}
             </select>
           </div>

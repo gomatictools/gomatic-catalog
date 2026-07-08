@@ -51,7 +51,7 @@ export function AddProductTab({
               <label>Категорија</label>
               <select value={newProduct.category} onChange={e => handleNewProductChange('category', e.target.value)}>
                 {categoriesFlat.map(cat => (
-                  <option key={cat.id} value={cat.id}>{'   '.repeat(cat.depth)}{cat.depth > 0 ? '└ ' : ''}{cat.label}</option>
+                  <option key={cat.id} value={cat.id}>{'  '.repeat(cat.depth)}{cat.depth > 0 ? '└ ' : ''}{cat.label}</option>
                 ))}
               </select>
               <label>Цена</label>
