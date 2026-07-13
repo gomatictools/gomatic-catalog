@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import {
-  AlertTriangle, ArrowDownCircle, ArrowUpCircle, History,
+  AlertTriangle, ArrowDownCircle, ArrowUpCircle, ChevronLeft, ChevronRight, History,
   Minus, Package, Plus, ShoppingCart, XCircle,
 } from 'lucide-react'
 import { StockBadge } from './StockBadge'
@@ -30,6 +31,11 @@ export function ProductCard({
   onProdDrop,
   onProdDragEnd,
 }) {
+  const [imgIdx, setImgIdx] = useState(0)
+  const imgs = product.images?.length ? product.images : [{ id: 0, url: product.image_url || null }]
+  const hasMany = imgs.length > 1
+  const currentImg = imgs[Math.min(imgIdx, imgs.length - 1)]?.url ?? null
+
   return (
     <article
       className={`product-card${isAdmin && adminOpen ? ' admin-draggable' : ''}${dropProductTarget.id === product.id ? ` drop-prod-${dropProductTarget.position}` : ''}${isCritical ? ' product-card--critical' : ''}${isOrdered ? ' product-card--ordered' : ''}`}
@@ -41,10 +47,38 @@ export function ProductCard({
     >
       {/* Image */}
       <div className="product-image product-image--clickable" onClick={() => { if (!isAdmin) onOpenDetail(product) }}>
-        {product.image_url
-          ? <img src={product.image_url} alt={product.name[language]} />
+        {currentImg
+          ? <img src={currentImg} alt={product.name[language]} />
           : <div className="product-image__no-img"><Package size={32} strokeWidth={1} /></div>
         }
+        {hasMany && (
+          <>
+            <button
+              type="button"
+              className="carousel-btn carousel-btn--prev carousel-btn--card"
+              onClick={e => { e.stopPropagation(); setImgIdx(i => (i - 1 + imgs.length) % imgs.length) }}
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <button
+              type="button"
+              className="carousel-btn carousel-btn--next carousel-btn--card"
+              onClick={e => { e.stopPropagation(); setImgIdx(i => (i + 1) % imgs.length) }}
+            >
+              <ChevronRight size={14} />
+            </button>
+            <div className="carousel-dots carousel-dots--card">
+              {imgs.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className={`carousel-dot${i === imgIdx ? ' carousel-dot--active' : ''}`}
+                  onClick={e => { e.stopPropagation(); setImgIdx(i) }}
+                />
+              ))}
+            </div>
+          </>
+        )}
         {!isInStock(product) && (
           <div className="product-image__out-of-stock">Нема залиха</div>
         )}

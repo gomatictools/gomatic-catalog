@@ -13,7 +13,7 @@ input, textarea, select { font-family: inherit; }
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background: var(--bg-page);
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -1120,6 +1120,19 @@ input, textarea, select { font-family: inherit; }
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.carousel-btn--card {
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.product-image:hover .carousel-btn--card { opacity: 1; }
+
+.carousel-dots--card {
+  bottom: 6px;
 }
 
 /* Product card body */
