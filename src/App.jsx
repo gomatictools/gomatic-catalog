@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Package, X } from 'lucide-react'
+import { Package, Printer, X } from 'lucide-react'
 import './App.css'
 import { translations } from './data'
 
@@ -135,6 +135,84 @@ function App() {
       return true
     })
   }, [search, selectedCategory, language, productList, getDescendantKeys, adminStockFilter, pendingOrderProductIds])
+
+  // ── Print catalog report ───────────────────────────────────────────────────────
+  const stockFilterLabels = { all: 'Сите производи', critical: 'Критична залиха', out: 'Нема на залиха', ordered: 'Нарачано' }
+
+  const handlePrintCatalog = () => {
+    const categoryLabel = selectedCategory === 'all' ? 'Сите категории' : getCategoryChain(selectedCategory).join(' / ')
+    const filterLabel = stockFilterLabels[adminStockFilter] || 'Сите производи'
+
+    const rows = filteredProducts.map(product => {
+      const critical = isCriticalStock(product)
+      const outOfStock = !isInStock(product)
+      const ordered = pendingOrderProductIds.has(product.id)
+      const rowClass = outOfStock ? 'out' : critical ? 'critical' : ''
+      return `<tr class="${rowClass}">
+        <td>${product.sku}</td>
+        <td>${product.name[language] || ''}</td>
+        <td class="num">${product.stock ?? 0}</td>
+        <td class="num">${(product.price ?? 0).toFixed(2)} €</td>
+        <td>${critical ? 'Да' : 'Не'}</td>
+        <td>${outOfStock ? 'Да' : 'Не'}</td>
+        <td>${ordered ? 'Да' : 'Не'}</td>
+      </tr>`
+    }).join('')
+
+    const html = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Извештај на артикли</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; margin: 0 auto; padding: 24px; color: #111; max-width: 210mm; }
+  h1 { font-size: 18px; margin: 0 0 2px; }
+  .meta { font-size: 12px; color: #555; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+  th { background: #f2f2f2; }
+  td.num { text-align: right; }
+  tr.critical td { color: #c62828; }
+  tr.out td { color: #c62828; font-weight: 700; }
+  @media print { body { padding: 0; max-width: none; } }
+</style>
+</head>
+<body>
+  <h1>Извештај на артикли</h1>
+  <div class="meta">
+    Категорија: ${categoryLabel} &nbsp;|&nbsp;
+    Филтер: ${filterLabel} &nbsp;|&nbsp;
+    Датум: ${new Date().toLocaleDateString('mk-MK')} &nbsp;|&nbsp;
+    Вкупно: ${filteredProducts.length}
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Шифра</th>
+        <th>Назив</th>
+        <th>Количина</th>
+        <th>Цена</th>
+        <th>Критична залиха</th>
+        <th>Нема на залиха</th>
+        <th>Нарачано</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rows}
+    </tbody>
+  </table>
+</body>
+</html>`
+
+    const printWindow = window.open('', '_blank')
+    if (!printWindow) { setError('Прелистувачот го блокираше отворањето на прозорецот за печатење.'); return }
+    printWindow.document.write(html)
+    printWindow.document.close()
+    printWindow.focus()
+    printWindow.onload = () => printWindow.print()
+  }
 
   // ── Effects ───────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -291,6 +369,11 @@ function App() {
                   </button>
                 ))}
               </div>
+            )}
+            {isAdmin && adminOpen && (
+              <button type="button" className="btn-print-catalog" onClick={handlePrintCatalog}>
+                <Printer size={13} /> Печати
+              </button>
             )}
           </div>
 

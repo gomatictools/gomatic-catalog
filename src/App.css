@@ -995,6 +995,27 @@ input, textarea, select { font-family: inherit; }
   border-color: #1d4ed8;
 }
 
+.btn-print-catalog {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.btn-print-catalog:hover {
+  background: var(--navy-900);
+  border-color: var(--navy-900);
+  color: #fff;
+}
+
 /* ══════════════════════════════════════════════════════════
    PRODUCT GRID & CARDS
    ══════════════════════════════════════════════════════════ */
