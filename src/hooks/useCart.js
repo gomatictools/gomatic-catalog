@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { API_BASE } from '../lib/utils'
+
+const cartStorageKey = (userId) => `cart_${userId}`
 
 export function useCart({ authUser, authToken, productList, language, loadProducts, setError, openAuthModal }) {
   const [cart, setCart] = useState([])
@@ -21,6 +23,40 @@ export function useCart({ authUser, authToken, productList, language, loadProduc
 
   const totalPrice = cartItems.reduce((sum, item) => sum + item.subtotal, 0)
   const totalCartQty = cart.reduce((s, e) => s + e.quantity, 0)
+
+  // Keep the latest cart contents available to the logout effect below without
+  // making it re-run (and re-save) on every cart change.
+  const cartRef = useRef(cart)
+  useEffect(() => { cartRef.current = cart }, [cart])
+
+  // When the logged-in user changes: stash the outgoing user's cart under their
+  // own key so it isn't visible to whoever uses the browser next, then restore
+  // the incoming user's saved cart (if any) so they can continue shopping.
+  const prevUserIdRef = useRef(null)
+  useEffect(() => {
+    const prevId = prevUserIdRef.current
+    const currentId = authUser?.id ?? null
+    if (prevId === currentId) return
+
+    if (prevId) {
+      try { localStorage.setItem(cartStorageKey(prevId), JSON.stringify(cartRef.current)) } catch { /* storage unavailable */ }
+    }
+
+    if (currentId) {
+      let saved = []
+      try { saved = JSON.parse(localStorage.getItem(cartStorageKey(currentId)) || '[]') } catch { saved = [] }
+      setCart(saved)
+    } else {
+      setCart([])
+      setCardQuantities({})
+      setOrderNote('')
+      setOrderSuccess(false)
+      setOrderResult(null)
+      setCartOpen(false)
+    }
+
+    prevUserIdRef.current = currentId
+  }, [authUser])
 
   const playAddSound = () => {
     try {

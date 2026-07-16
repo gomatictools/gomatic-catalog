@@ -1716,13 +1716,33 @@ input, textarea, select { font-family: inherit; }
 
 .cart-item {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: auto 1fr auto auto;
   gap: 12px;
   align-items: start;
   padding: 13px;
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--steel-50);
+}
+
+.cart-item-img {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-md);
+  background: var(--steel-100);
+  color: var(--steel-300);
+  overflow: hidden;
+}
+
+.cart-item-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 4px;
 }
 
 .cart-item h3 {
@@ -3184,6 +3204,11 @@ input, textarea, select { font-family: inherit; }
 
   .cart-item {
     gap: 10px;
+  }
+
+  .cart-item-img {
+    width: 44px;
+    height: 44px;
   }
 
   .cart-qty__btn {

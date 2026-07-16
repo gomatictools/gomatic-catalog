@@ -1,4 +1,4 @@
-import { CheckCircle2, Minus, Plus, ShoppingCart, Truck, X } from 'lucide-react'
+import { CheckCircle2, Minus, Package, Plus, ShoppingCart, Truck, X } from 'lucide-react'
 
 export function CartModal({
   cartOpen, setCartOpen,
@@ -42,8 +42,15 @@ export function CartModal({
             ) : (
               <>
                 <div className="cart-list">
-                  {cartItems.map(item => (
+                  {cartItems.map(item => {
+                    const imgUrl = item.product.images?.[0]?.url || item.product.image_url || null
+                    return (
                     <div key={item.productId} className="cart-item">
+                      <div className="cart-item-img">
+                        {imgUrl
+                          ? <img src={imgUrl} alt={item.product.name[language]} />
+                          : <Package size={18} strokeWidth={1.2} />}
+                      </div>
                       <div>
                         <h3>{item.product.name[language]}</h3>
                         <p style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>{item.product.sku}</p>
@@ -72,7 +79,8 @@ export function CartModal({
                       </div>
                       <div className="cart-subtotal">{item.subtotal.toFixed(2)} €</div>
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
 
                 <div className="cart-footer">
