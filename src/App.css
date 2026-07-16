@@ -34,9 +34,9 @@ input, textarea, select { font-family: inherit; }
   padding: 0 24px;
   height: 64px;
   display: grid;
-  grid-template-columns: 200px 1fr auto;
+  grid-template-columns: 260px 1fr auto;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
 }
 
 /* Logo */
@@ -53,12 +53,21 @@ input, textarea, select { font-family: inherit; }
   object-fit: contain;
 }
 
+.header-logo__sub {
+  font-family: 'Montserrat', var(--sans);
+  font-weight: 700;
+  font-size: 25px;
+  letter-spacing: 0.0896em;
+  color: #ff7b31;
+  margin-left: 8px;
+}
+
 /* Header search */
 .header-search {
   position: relative;
   max-width: 540px;
   width: 100%;
-  justify-self: center;
+  justify-self: start;
 }
 
 .header-search__icon {

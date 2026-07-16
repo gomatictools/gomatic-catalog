@@ -41,6 +41,7 @@ export function Header({
         {/* Logo */}
         <div className="header-logo">
           <img src={logoSrc} alt="GOMATIC Tools" className="header-logo__img" />
+          <span className="header-logo__sub">TOOLS</span>
         </div>
 
         {/* Search */}
