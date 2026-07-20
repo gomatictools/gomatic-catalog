@@ -123,18 +123,26 @@ function App() {
     return ids
   }, [orderedProductIds, manualOrderedIds, fulfilledIds])
 
+  const categoryRank = useMemo(() => {
+    const map = {}
+    categoriesFlat.forEach((c, i) => { map[c.id] = i })
+    return map
+  }, [categoriesFlat])
+
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase()
     const descendantKeys = selectedCategory === 'all' ? null : getDescendantKeys(selectedCategory)
-    return productList.filter(product => {
-      if (descendantKeys && !descendantKeys.has(product.category)) return false
-      if (q && !`${product.name[language]} ${product.description[language]} ${product.sku}`.toLowerCase().includes(q)) return false
-      if (adminStockFilter === 'critical') return isCriticalStock(product)
-      if (adminStockFilter === 'out') return !isInStock(product)
-      if (adminStockFilter === 'ordered') return pendingOrderProductIds.has(product.id)
-      return true
-    })
-  }, [search, selectedCategory, language, productList, getDescendantKeys, adminStockFilter, pendingOrderProductIds])
+    return productList
+      .filter(product => {
+        if (descendantKeys && !descendantKeys.has(product.category)) return false
+        if (q && !`${product.name[language]} ${product.description[language]} ${product.sku}`.toLowerCase().includes(q)) return false
+        if (adminStockFilter === 'critical') return isCriticalStock(product)
+        if (adminStockFilter === 'out') return !isInStock(product)
+        if (adminStockFilter === 'ordered') return pendingOrderProductIds.has(product.id)
+        return true
+      })
+      .sort((a, b) => (categoryRank[a.category] ?? 0) - (categoryRank[b.category] ?? 0))
+  }, [search, selectedCategory, language, productList, getDescendantKeys, adminStockFilter, pendingOrderProductIds, categoryRank])
 
   // ── Print catalog report ───────────────────────────────────────────────────────
   const stockFilterLabels = { all: 'Сите производи', critical: 'Критична залиха', out: 'Нема на залиха', ordered: 'Нарачано' }

@@ -92,7 +92,10 @@ export function useOrders({ setError, authToken, authUser, isAdmin }) {
 
   const orderedProductIds = useMemo(() => {
     const ids = new Set()
-    allOrders.forEach(order => order.items?.forEach(item => ids.add(item.product_id)))
+    allOrders.forEach(order => {
+      if (order.status === 'delivered') return
+      order.items?.forEach(item => ids.add(item.product_id))
+    })
     return ids
   }, [allOrders])
 
