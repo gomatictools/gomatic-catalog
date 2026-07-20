@@ -6,6 +6,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
+import sharp from 'sharp'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'gomatic-secret-2024'
 
@@ -285,15 +286,27 @@ const buildProduct = async (productRow) => {
   return result
 }
 
-const saveImageFromData = (productId, imageData) => {
+const MAX_IMAGE_DIMENSION = 1200
+
+const deleteImageFile = (url) => {
+  if (!url) return
+  const filePath = path.join(uploadDir, path.basename(url))
+  fs.unlink(filePath, (err) => {
+    if (err && err.code !== 'ENOENT') console.error('Failed to delete image file:', filePath, err.message)
+  })
+}
+
+const saveImageFromData = async (productId, imageData) => {
   if (!imageData || !imageData.startsWith('data:')) return null
   const matches = imageData.match(/^data:(image\/[^;]+);base64,(.*)$/)
   if (!matches) return null
-  const [, mimeType, data] = matches
-  const ext = mimeType.split('/')[1].replace(/[^a-z0-9]/gi, '') || 'png'
-  const fileName = `${productId}-${Date.now()}.${ext}`
+  const [, , data] = matches
+  const fileName = `${productId}-${Date.now()}.webp`
   const filePath = path.join(uploadDir, fileName)
-  fs.writeFileSync(filePath, Buffer.from(data, 'base64'))
+  await sharp(Buffer.from(data, 'base64'))
+    .resize(MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 80 })
+    .toFile(filePath)
   const url = `/uploads/${fileName}`
   db.run('INSERT INTO images (product_id, url, is_primary) VALUES (?, ?, 1)', [productId, url])
   return url
@@ -477,7 +490,7 @@ app.post('/api/products', requireAdmin, async (req, res) => {
 
     await runAsync('INSERT OR REPLACE INTO inventory (product_id, quantity) VALUES (?, 0)', [productId])
 
-    if (imageData) saveImageFromData(productId, imageData)
+    if (imageData) await saveImageFromData(productId, imageData)
 
     const created = await getAsync('SELECT * FROM products WHERE id = ?', [productId])
     res.status(201).json(await buildProduct(created))
@@ -517,7 +530,7 @@ app.put('/api/products/:id', requireAdmin, async (req, res) => {
 
     if (imageData) {
       await runAsync('UPDATE images SET is_primary=0 WHERE product_id=?', [id])
-      saveImageFromData(id, imageData)
+      await saveImageFromData(id, imageData)
     }
 
     const updated = await getAsync('SELECT * FROM products WHERE id = ?', [id])
@@ -532,7 +545,9 @@ app.delete('/api/products/:id', requireAdmin, async (req, res) => {
     const { id } = req.params
     const existing = await getAsync('SELECT * FROM products WHERE id = ?', [id])
     if (!existing) return res.status(404).json({ error: 'Product not found' })
+    const productImages = await allAsync('SELECT url FROM images WHERE product_id = ?', [id])
     await runAsync('DELETE FROM products WHERE id = ?', [id])
+    productImages.forEach((img) => deleteImageFile(img.url))
     res.json({ success: true })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -580,9 +595,10 @@ app.post('/api/inventory', async (req, res) => {
 app.delete('/api/products/:id/images/:imageId', requireAdmin, async (req, res) => {
   try {
     const { id, imageId } = req.params
-    const img = await getAsync('SELECT id, is_primary FROM images WHERE id = ? AND product_id = ?', [imageId, id])
+    const img = await getAsync('SELECT id, url, is_primary FROM images WHERE id = ? AND product_id = ?', [imageId, id])
     if (!img) return res.status(404).json({ error: 'Сликата не е пронајдена.' })
     await runAsync('DELETE FROM images WHERE id = ?', [imageId])
+    deleteImageFile(img.url)
     if (img.is_primary) {
       await runAsync('UPDATE images SET is_primary = 1 WHERE product_id = ? ORDER BY id DESC LIMIT 1', [id])
     }
@@ -599,7 +615,7 @@ app.post('/api/products/:id/images', requireAdmin, async (req, res) => {
     if (!imageData) return res.status(400).json({ error: 'imageData е задолжително' })
     const count = await getAsync('SELECT COUNT(*) as cnt FROM images WHERE product_id = ?', [id])
     if (count.cnt >= 3) return res.status(409).json({ error: 'Максимум 3 слики по производ.' })
-    const url = saveImageFromData(id, imageData)
+    const url = await saveImageFromData(id, imageData)
     if (!url) return res.status(400).json({ error: 'Неважечки imageData.' })
     // Make sure only the first image is primary
     const primaryExists = await getAsync('SELECT id FROM images WHERE product_id = ? AND is_primary = 1', [id])
