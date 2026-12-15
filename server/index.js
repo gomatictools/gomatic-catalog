@@ -8,13 +8,18 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import sharp from 'sharp'
 
-const JWT_SECRET = process.env.JWT_SECRET || 'gomatic-secret-2024'
-
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
-// Railway Volume support: if VOLUME_PATH env var is set, use it for persistent storage
+// Railway Volume support: if VOLUME_PATH env var is set, use it for persistent storage.
+// The local (office LAN) install also uses VOLUME_PATH, pointing at a data folder outside the repo.
 const volumePath = process.env.VOLUME_PATH
+
+// A local install keeps its own random secret in <VOLUME_PATH>/jwt_secret (created by local/setup.ps1).
+const secretFile = volumePath ? path.join(volumePath, 'jwt_secret') : null
+const JWT_SECRET = process.env.JWT_SECRET
+  || (secretFile && fs.existsSync(secretFile) && fs.readFileSync(secretFile, 'utf8').trim())
+  || 'gomatic-secret-2024'
 const bundledDb = path.join(__dirname, 'catalog.db')
 let dbFile, uploadDir
 
@@ -335,6 +340,55 @@ const requireAdmin = (req, res, next) => {
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' })
 })
+
+// ── Backup ────────────────────────────────────────────────────────────────────
+
+// Writes a consistent snapshot of the live database to `target` (safe while the server is running).
+const snapshotDb = async (target) => {
+  if (fs.existsSync(target)) fs.unlinkSync(target)
+  await runAsync('VACUUM INTO ?', [target])
+}
+
+// Full database download (users, orders, stock history, everything). Admin only.
+app.get('/api/admin/backup/db', requireAdmin, async (_req, res) => {
+  const tmp = path.join(path.dirname(dbFile), `backup-${Date.now()}.db`)
+  try {
+    await snapshotDb(tmp)
+    res.download(tmp, 'catalog.db', () => fs.unlink(tmp, () => {}))
+  } catch (err) {
+    fs.unlink(tmp, () => {})
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Names of all uploaded image files (each is downloadable from /uploads/<name>). Admin only.
+app.get('/api/admin/backup/uploads', requireAdmin, (_req, res) => {
+  try {
+    res.json(fs.readdirSync(uploadDir).filter(f => fs.statSync(path.join(uploadDir, f)).isFile()))
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Automatic daily backups for the local install: set BACKUP_DIR to enable. Keeps the newest BACKUP_KEEP (default 30).
+const backupDir = process.env.BACKUP_DIR
+if (backupDir) {
+  const keep = Number(process.env.BACKUP_KEEP) || 30
+  const runBackup = async () => {
+    try {
+      fs.mkdirSync(backupDir, { recursive: true })
+      const day = new Date().toISOString().slice(0, 10)
+      await snapshotDb(path.join(backupDir, `catalog-${day}.db`))
+      const old = fs.readdirSync(backupDir).filter(f => /^catalog-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort().slice(0, -keep)
+      old.forEach(f => fs.unlinkSync(path.join(backupDir, f)))
+      console.log(`Backup saved: catalog-${day}.db`)
+    } catch (err) {
+      console.error('Backup failed:', err.message)
+    }
+  }
+  setTimeout(runBackup, 10_000)
+  setInterval(runBackup, 6 * 60 * 60 * 1000)
+}
 
 // ── Categories ────────────────────────────────────────────────────────────────
 
@@ -927,6 +981,10 @@ if (fs.existsSync(distPath)) {
 }
 
 const port = process.env.PORT || 3000
-app.listen(port, () => {
+app.listen(port, async () => {
   console.log(`Server listening on port ${port}`)
+  const { networkInterfaces } = await import('os')
+  Object.values(networkInterfaces()).flat()
+    .filter(n => n && n.family === 'IPv4' && !n.internal)
+    .forEach(n => console.log(`  Office network: http://${n.address}:${port}`))
 })
