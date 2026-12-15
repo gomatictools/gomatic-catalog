@@ -53,8 +53,8 @@ export function AuthModal({
             </>
           ) : (
             <>
-              <label>{locale.email}
-                <input type="email" required value={authForm.email} onChange={e => setAuthForm(p => ({ ...p, email: e.target.value }))} />
+              <label>{locale.loginId}
+                <input type="text" autoComplete="username" required value={authForm.email} onChange={e => setAuthForm(p => ({ ...p, email: e.target.value }))} />
               </label>
               <label>{locale.password}
                 <input type="password" required minLength={6} value={authForm.password} onChange={e => setAuthForm(p => ({ ...p, password: e.target.value }))} />

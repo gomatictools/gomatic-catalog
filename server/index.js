@@ -801,7 +801,14 @@ app.post('/api/auth/login', async (req, res) => {
   try {
     const { email, password } = req.body
     if (!email || !password) return res.status(400).json({ error: 'Внесете е-пошта и лозинка.' })
-    const row = await getAsync('SELECT * FROM users WHERE email = ?', [email.toLowerCase()])
+    let row
+    if (email.includes('@')) {
+      row = await getAsync('SELECT * FROM users WHERE email = ?', [email.toLowerCase()])
+    } else {
+      // Admins may also log in with their name instead of e-mail (only if that name is unique among admins).
+      const admins = await allAsync("SELECT * FROM users WHERE role = 'admin' AND lower(name) = lower(?)", [email.trim()])
+      if (admins.length === 1) row = admins[0]
+    }
     if (!row) return res.status(401).json({ error: 'Погрешна е-пошта или лозинка.' })
     const ok = await bcrypt.compare(password, row.password_hash)
     if (!ok) return res.status(401).json({ error: 'Погрешна е-пошта или лозинка.' })
