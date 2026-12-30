@@ -662,7 +662,7 @@ app.get('/api/inventory', async (req, res) => {
   }
 })
 
-app.post('/api/inventory', async (req, res) => {
+app.post('/api/inventory', requireAdmin, async (req, res) => {
   try {
     const { product_id, sku, quantity } = req.body
     let product = null
