@@ -151,7 +151,7 @@ function App() {
     const categoryLabel = selectedCategory === 'all' ? 'Сите категории' : getCategoryChain(selectedCategory).join(' / ')
     const filterLabel = stockFilterLabels[adminStockFilter] || 'Сите производи'
 
-    const rows = filteredProducts.map(product => {
+    const productRow = (product) => {
       const critical = isCriticalStock(product)
       const outOfStock = !isInStock(product)
       const ordered = pendingOrderProductIds.has(product.id)
@@ -160,11 +160,32 @@ function App() {
         <td>${product.sku}</td>
         <td>${product.name[language] || ''}</td>
         <td class="num">${product.stock ?? 0}</td>
-        <td class="num">${(product.price ?? 0).toFixed(2)} €</td>
-        <td>${critical ? 'Да' : 'Не'}</td>
-        <td>${outOfStock ? 'Да' : 'Не'}</td>
-        <td>${ordered ? 'Да' : 'Не'}</td>
+        <td class="num">${(product.price ?? 0).toFixed(2)}</td>
+        <td class="flag">${critical ? 'Да' : 'Не'}</td>
+        <td class="flag">${outOfStock ? 'Да' : 'Не'}</td>
+        <td class="flag">${ordered ? 'Да' : 'Не'}</td>
       </tr>`
+    }
+
+    // Group by main category, then by subcategory (filteredProducts is already in category order)
+    const mainGroups = new Map()
+    filteredProducts.forEach(product => {
+      const [main, ...sub] = getCategoryChain(product.category)
+      const subLabel = sub.join(' / ')
+      if (!mainGroups.has(main)) mainGroups.set(main, new Map())
+      const subGroups = mainGroups.get(main)
+      if (!subGroups.has(subLabel)) subGroups.set(subLabel, [])
+      subGroups.get(subLabel).push(product)
+    })
+
+    const headingRow = (className, label, count) =>
+      `<tr class="${className}"><td colspan="7">${label} <span class="count">(${count})</span></td></tr>`
+
+    const rows = [...mainGroups].map(([main, subGroups]) => {
+      const mainCount = [...subGroups.values()].reduce((sum, items) => sum + items.length, 0)
+      return headingRow('cat-main', main, mainCount) + [...subGroups].map(([subLabel, items]) =>
+        (subLabel ? headingRow('cat-sub', subLabel, items.length) : '') + items.map(productRow).join('')
+      ).join('')
     }).join('')
 
     const html = `<!doctype html>
@@ -178,13 +199,21 @@ function App() {
   body { font-family: Arial, sans-serif; margin: 0 auto; padding: 24px; color: #111; max-width: 210mm; }
   h1 { font-size: 18px; margin: 0 0 2px; }
   .meta { font-size: 12px; color: #555; margin-bottom: 16px; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
+  col.sku { width: 11.5%; } col.qty { width: 11.5%; } col.price { width: 9.5%; } col.flag { width: 8%; }
+  th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; overflow-wrap: break-word; }
   th { background: #f2f2f2; }
-  td.num { text-align: right; }
+  td.num, th.num { text-align: right; }
+  th.flag, td.flag { padding: 6px 2px; text-align: center; }
+  th.flag { font-size: 10px; }
   tr.critical td { color: #c62828; }
   tr.out td { color: #c62828; font-weight: 700; }
-  @media print { body { padding: 0; max-width: none; } }
+  tr { break-inside: avoid; }
+  tr.cat-main, tr.cat-sub { break-after: avoid; }
+  tr.cat-main td { background: #d9d9d9; font-size: 14px; font-weight: 700; padding-top: 9px; }
+  tr.cat-sub td { background: #f2f2f2; font-weight: 700; padding-left: 16px; }
+  .count { font-weight: 400; color: #555; }
+  @media print { body { padding: 0; max-width: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 </style>
 </head>
 <body>
@@ -196,15 +225,16 @@ function App() {
     Вкупно: ${filteredProducts.length}
   </div>
   <table>
+    <colgroup><col class="sku"><col><col class="qty"><col class="price"><col class="flag"><col class="flag"><col class="flag"></colgroup>
     <thead>
       <tr>
         <th>Шифра</th>
         <th>Назив</th>
-        <th>Количина</th>
-        <th>Цена</th>
-        <th>Критична залиха</th>
-        <th>Нема на залиха</th>
-        <th>Нарачано</th>
+        <th class="num">Количина</th>
+        <th class="num">Цена €</th>
+        <th class="flag">Критична залиха</th>
+        <th class="flag">Нема на залиха</th>
+        <th class="flag">Нарачано</th>
       </tr>
     </thead>
     <tbody>
