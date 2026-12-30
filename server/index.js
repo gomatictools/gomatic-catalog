@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import sharp from 'sharp'
+import { compareBySize } from './productSort.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -176,8 +177,7 @@ try { await runAsync("ALTER TABLE users ADD COLUMN is_private INTEGER DEFAULT 0"
 try { await runAsync("ALTER TABLE users ADD COLUMN phone TEXT DEFAULT ''") } catch { /* exists */ }
 try { await runAsync("ALTER TABLE orders ADD COLUMN payment_status TEXT DEFAULT 'unpaid'") } catch { /* exists */ }
 
-// Make zoranveli@gmail.com admin; fallback: first user if no admin exists
-await runAsync("UPDATE users SET role='admin' WHERE email='zoranveli@gmail.com'")
+// Fallback: make the first user admin if no admin exists
 await runAsync(`
   UPDATE users SET role='admin'
   WHERE id=(SELECT MIN(id) FROM users)
@@ -319,15 +319,24 @@ const saveImageFromData = async (productId, imageData) => {
 
 // ── Auth middleware ───────────────────────────────────────────────────────────
 
-const requireAuth = (req, res, next) => {
+const requireAuth = async (req, res, next) => {
   const header = req.headers.authorization
   if (!header || !header.startsWith('Bearer ')) return res.status(401).json({ error: 'Не сте најавени.' })
+  let payload
   try {
-    req.user = jwt.verify(header.slice(7), JWT_SECRET)
-    next()
+    payload = jwt.verify(header.slice(7), JWT_SECRET)
   } catch {
-    res.status(401).json({ error: 'Невалиден или истечен токен.' })
+    return res.status(401).json({ error: 'Невалиден или истечен токен.' })
   }
+  try {
+    // Read the user from the database, so role changes and deleted accounts take effect immediately
+    const user = await getAsync('SELECT id, email, name, role, company_name, is_private FROM users WHERE id = ?', [payload.id])
+    if (!user) return res.status(401).json({ error: 'Корисникот не постои.' })
+    req.user = { ...user, role: user.role || 'user' }
+  } catch (err) {
+    return res.status(500).json({ error: err.message })
+  }
+  next()
 }
 
 const requireAdmin = (req, res, next) => {
@@ -492,6 +501,25 @@ app.delete('/api/categories/:key', requireAdmin, async (req, res) => {
 
 // ── Products ──────────────────────────────────────────────────────────────────
 
+// Puts a new or renamed product at its place by size within its category; the other products keep their order.
+const placeProductBySize = async (productId) => {
+  const rows = await allAsync(`
+    SELECT p.id, p.category, t.name FROM products p
+    LEFT JOIN product_translations t ON t.product_id = p.id AND t.lang = 'mk'
+    ORDER BY p.sort_order ASC, p.id ASC`)
+  const index = rows.findIndex(r => r.id === Number(productId))
+  if (index === -1) return
+  const [product] = rows.splice(index, 1)
+  let target = rows.findIndex(r => r.category === product.category && compareBySize(r.name, product.name) > 0)
+  if (target === -1) target = rows.findLastIndex(r => r.category === product.category) + 1 || rows.length
+  rows.splice(target, 0, product)
+  // One statement, so a failure can never leave the order half-written
+  await runAsync(
+    'UPDATE products SET sort_order = (SELECT key FROM json_each(?) WHERE value = products.id)',
+    [JSON.stringify(rows.map(r => r.id))],
+  )
+}
+
 app.put('/api/products/reorder', requireAdmin, async (req, res) => {
   try {
     const updates = req.body
@@ -544,6 +572,8 @@ app.post('/api/products', requireAdmin, async (req, res) => {
 
     await runAsync('INSERT OR REPLACE INTO inventory (product_id, quantity) VALUES (?, 0)', [productId])
 
+    await placeProductBySize(productId)
+
     if (imageData) await saveImageFromData(productId, imageData)
 
     const created = await getAsync('SELECT * FROM products WHERE id = ?', [productId])
@@ -566,6 +596,8 @@ app.put('/api/products/:id', requireAdmin, async (req, res) => {
       if (conflict) return res.status(409).json({ error: `SKU "${newSku}" веќе постои.` })
     }
 
+    const oldName = await getAsync("SELECT name FROM product_translations WHERE product_id = ? AND lang = 'mk'", [id])
+
     const newCriticalStock = critical_stock !== undefined ? Number(critical_stock) : (existing.critical_stock ?? 0)
 
     await runAsync(
@@ -581,6 +613,9 @@ app.put('/api/products/:id', requireAdmin, async (req, res) => {
         )
       }
     }
+
+    const renamed = name && (name.mk ?? '') !== (oldName?.name ?? '')
+    if (renamed || (category && category !== existing.category)) await placeProductBySize(id)
 
     if (imageData) {
       await runAsync('UPDATE images SET is_primary=0 WHERE product_id=?', [id])
